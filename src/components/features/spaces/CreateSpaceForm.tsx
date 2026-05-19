@@ -50,22 +50,26 @@ export function CreateSpaceForm() {
       return;
     }
 
-    // 2. 创建者自动加入
-    await supabase.from("space_members").insert({
-      space_id: space.id,
-      user_id: user.id,
-    });
-
-    // 3. 插入预设标签
+    // 2. 创建者自动加入 + 插入预设标签（并行）
     const presetTags = MODE_PRESET_TAGS[mode];
-    await supabase.from("tags").insert(
-      presetTags.map((t) => ({
-        space_id: space.id,
-        name: t.name,
-        icon: t.icon,
-        is_preset: true,
-      }))
-    );
+    await Promise.all([
+      Promise.resolve(
+        supabase.from("space_members").insert({
+          space_id: space.id,
+          user_id: user.id,
+        })
+      ),
+      Promise.resolve(
+        supabase.from("tags").insert(
+          presetTags.map((t) => ({
+            space_id: space.id,
+            name: t.name,
+            icon: t.icon,
+            is_preset: true,
+          }))
+        )
+      ),
+    ]);
 
     toast("空间创建成功！", "success");
     router.push(`/spaces/${space.id}`);

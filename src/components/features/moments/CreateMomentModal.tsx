@@ -73,19 +73,26 @@ export function CreateMomentModal({ spaceId, tags, onClose, onCreated }: CreateM
       return;
     }
 
-    // 3. Insert photo records
+    // 3. Insert photo records and tag relations (parallel)
+    const ops: Promise<unknown>[] = [];
+
     if (photoRecords.length > 0) {
-      await supabase.from("moment_photos").insert(
-        photoRecords.map((p, i) => ({ moment_id: moment.id, ...p, sort_order: i }))
-      );
+      ops.push(Promise.resolve(
+        supabase.from("moment_photos").insert(
+          photoRecords.map((p, i) => ({ moment_id: moment.id, ...p, sort_order: i }))
+        ).then(({ error }) => { if (error) throw error; })
+      ));
     }
 
-    // 4. Insert tag relations
     if (selectedTags.length > 0) {
-      await supabase.from("moment_tags").insert(
-        selectedTags.map((tagId) => ({ moment_id: moment.id, tag_id: tagId }))
-      );
+      ops.push(Promise.resolve(
+        supabase.from("moment_tags").insert(
+          selectedTags.map((tagId) => ({ moment_id: moment.id, tag_id: tagId }))
+        ).then(({ error }) => { if (error) throw error; })
+      ));
     }
+
+    if (ops.length > 0) await Promise.all(ops);
 
     // 5. Fetch the complete moment with relations
     const { data: fullMoment } = await supabase
